@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API de Lista de Tareas</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+        .panel {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .result {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+            overflow-x: auto;
+        }
+        pre {
+            white-space: pre-wrap;
+        }
+        .todo-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .todo-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>API de Lista de Tareas Interactiva</h1>
+    
+    <div class="container">
+        <div class="panel">
+            <h2>Obtener todas las tareas</h2>
+            <button onclick="getTodos()">GET /todos</button>
+            
+            <h2>Agregar nueva tarea</h2>
+            <div class="form-group">
+                <label for="label">Texto de la tarea:</label>
+                <input type="text" id="label" placeholder="Ingresa una nueva tarea">
+            </div>
+            <div class="form-group">
+                <label for="done">¿Completada?</label>
+                <select id="done">
+                    <option value="false">No</option>
+                    <option value="true">Sí</option>
+                </select>
+            </div>
+            <button onclick="addTodo()">POST /todos</button>
+            
+            <h2>Eliminar una tarea</h2>
+            <div class="form-group">
+                <label for="position">Posición a eliminar:</label>
+                <input type="number" id="position" min="0" value="0">
+            </div>
+            <button onclick="deleteTodo()">DELETE /todos/&lt;position&gt;</button>
+        </div>
+        
+        <div class="panel">
+            <h2>Resultado JSON</h2>
+            <div class="result">
+                <pre id="json-result">Los resultados aparecerán aquí...</pre>
+            </div>
+            
+            <h2>Lista de Tareas</h2>
+            <div id="todos-list">
+                <!-- Las tareas se mostrarán aquí -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Función para formatear JSON de manera legible
+        function syntaxHighlight(json) {
+            if (typeof json !== 'string') {
+                json = JSON.stringify(json, undefined, 2);
+            }
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'key';
+                    } else {
+                        cls = 'string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+        
+        // Obtener todas las tareas
+        async function getTodos() {
+            try {
+                const response = await fetch('/todos');
+                const data = await response.json();
+                document.getElementById('json-result').innerHTML = syntaxHighlight(data);
+                renderTodosList(data);
+            } catch (error) {
+                document.getElementById('json-result').innerHTML = 'Error: ' + error;
+            }
+        }
+        
+        // Agregar una nueva tarea
+        async function addTodo() {
+            const label = document.getElementById('label').value;
+            const done = document.getElementById('done').value === 'true';
+            
+            try {
+                const response = await fetch('/todos', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ label, done })
+                });
+                const data = await response.json();
+                document.getElementById('json-result').innerHTML = syntaxHighlight(data);
+                renderTodosList(data);
+                
+                // Limpiar el campo de texto
+                document.getElementById('label').value = '';
+            } catch (error) {
+                document.getElementById('json-result').innerHTML = 'Error: ' + error;
+            }
+        }
+        
+        // Eliminar una tarea
+        async function deleteTodo() {
+            const position = document.getElementById('position').value;
+            
+            try {
+                const response = await fetch(`/todos/${position}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                document.getElementById('json-result').innerHTML = syntaxHighlight(data);
+                renderTodosList(data);
+            } catch (error) {
+                document.getElementById('json-result').innerHTML = 'Error: ' + error;
+            }
+        }
+        
+        // Renderizar la lista de tareas
+        function renderTodosList(todos) {
+            const todosList = document.getElementById('todos-list');
+            todosList.innerHTML = '';
+            
+            if (todos.length === 0) {
+                todosList.innerHTML = '<p>No hay tareas en la lista.</p>';
+                return;
+            }
+            
+            todos.forEach((todo, index) => {
+                const todoElement = document.createElement('div');
+                todoElement.className = 'todo-item';
+                todoElement.innerHTML = `
+                    <strong>#${index}</strong>: ${todo.label} 
+                    <span style="color: ${todo.done ? 'green' : 'red'}">
+                        (${todo.done ? 'Completada' : 'Pendiente'})
+                    </span>
+                `;
+                todosList.appendChild(todoElement);
+            });
+        }
+        
+        // Cargar las tareas al iniciar
+        document.addEventListener('DOMContentLoaded', getTodos);
+    </script>
+</body>
+</html>
